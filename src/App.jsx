@@ -35,6 +35,33 @@ export default function App() {
 
   useEffect(() => { if(session?.user) loadAccount(); else { setRole('customer'); setSubscription(null); } }, [session?.user?.id]);
 
+  // Live updates for the signed-in customer's own records.
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    const uid = session.user.id;
+    const channel = supabase.channel('vodanotify-live-' + uid)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'wallet_transactions', filter: 'owner_id=eq.' + uid }, payload => {
+        if (payload.eventType === 'INSERT') {
+          setTransactions(current => current.some(x => x.id === payload.new.id) ? current : [payload.new, ...current].slice(0, 100));
+        } else if (payload.eventType === 'UPDATE') {
+          setTransactions(current => current.map(x => x.id === payload.new.id ? payload.new : x));
+        } else if (payload.eventType === 'DELETE') {
+          setTransactions(current => current.filter(x => x.id !== payload.old.id));
+        }
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'connected_devices', filter: 'owner_id=eq.' + uid }, payload => {
+        if (payload.eventType === 'INSERT') {
+          setDevices(current => current.some(x => x.id === payload.new.id) ? current : [payload.new, ...current]);
+        } else if (payload.eventType === 'UPDATE') {
+          setDevices(current => current.map(x => x.id === payload.new.id ? payload.new : x));
+        } else if (payload.eventType === 'DELETE') {
+          setDevices(current => current.filter(x => x.id !== payload.old.id));
+        }
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [session?.user?.id]);
+
   async function loadAccount() {
     setBusy(true); setMessage('');
     const uid = session.user.id;
@@ -109,9 +136,9 @@ export default function App() {
       <nav className="tabs"><button className={adminTab==='overview'?'selected':''} onClick={()=>setAdminTab('overview')}>نظرة عامة</button><button className={adminTab==='codes'?'selected':''} onClick={()=>setAdminTab('codes')}>إصدار كود</button><button onClick={loadAdmin}>تحديث البيانات</button></nav>
       {adminTab==='codes' ? <section className="panel"><h3>إصدار كود اشتراك</h3><form className="code-form" onSubmit={issueCode}><label>نوع الباقة</label><select value={plan} onChange={e=>setPlan(e.target.value)}><option value="solo">فردية</option><option value="business">أعمال</option></select><label>مدة الاشتراك بالأيام</label><input type="number" min="1" max="3650" value={days} onChange={e=>setDays(e.target.value)}/><label>صلاحية الكود قبل الاستخدام (أيام)</label><input type="number" min="1" max="30" value={validDays} onChange={e=>setValidDays(e.target.value)}/><button disabled={busy}>{busy?'جارٍ الإصدار…':'إصدار كود جديد'}</button></form>{newCode&&<div className="generated"><b>الكود — يظهر مرة واحدة</b><code>{newCode}</code><button onClick={()=>navigator.clipboard?.writeText(newCode)}>نسخ الكود</button></div>}<p className="fine">الكود للاستخدام مرة واحدة. بعد التفعيل يبدأ الاشتراك بالمدة المحددة. لا تشاركيه علنًا.</p></section>
       : <><section className="stats"><article><span>الاشتراكات الظاهرة</span><strong>{customers.length.toLocaleString('ar-EG')}</strong></article><article><span>الأجهزة المسجلة لهذا الحساب</span><strong>{devices.length.toLocaleString('ar-EG')}</strong></article><article><span>حالة لوحة الإدارة</span><strong>متصلة</strong></article></section><section className="panel"><div className="panel-head"><div><h3>الاشتراكات</h3><p>تعرض البيانات التي تسمح بها سياسات قاعدة البيانات.</p></div></div><div className="table-wrap"><table><thead><tr><th>معرّف العميل</th><th>الباقة</th><th>الحالة</th><th>تاريخ الانتهاء</th></tr></thead><tbody>{customers.map(x=><tr key={x.id}><td>{String(x.user_id||'').slice(0,8)}…</td><td>{x.plan||'—'}</td><td>{x.status||'—'}</td><td>{date(x.ends_at)}</td></tr>)}</tbody></table></div>{!customers.length&&<p className="empty">لا توجد اشتراكات لعرضها بعد.</p>}</section></>}
-    </> : <><section className="welcome"><div><p className="eyebrow">لوحة متابعة الإشعارات</p><h2>أهلًا بك في VodaNotify</h2><p>تابع التنبيهات على أجهزتك المتصلة.</p></div><span className={'pill '+(active?'good':'')}>{active?'اشتراك نشط':'يلزم تفعيل الاشتراك'}</span></section>
+    </> : <><section className="welcome"><div><p className="eyebrow">لوحة متابعة الإشعارات</p><h2>أهلًا بك في VodaNotify</h2><p>تابع معاملات محفظتك مباشرة من الكمبيوتر أو التابلت بعد ربط هاتف Android.</p></div><span className={'pill '+(active?'good':'')}>{active?'اشتراك نشط':'يلزم تفعيل الاشتراك'}</span></section>
       {!active&&<section className="panel activation"><h3>تفعيل الاشتراك</h3><p>أدخلي كود التفعيل الذي استلمتيه من PIXELORA.</p><form onSubmit={activate}><input value={activationCode} onChange={e=>setActivationCode(e.target.value)} placeholder="VODA-XXXX…" required/><button disabled={busy}>{busy?'جارٍ التفعيل…':'تفعيل الآن'}</button></form></section>}
-      {active&&<><section className="stats"><article><span>إجمالي الإيداعات المسجلة</span><strong>{money(totalIn)}</strong></article><article><span>إجمالي السحوبات المسجلة</span><strong>{money(totalOut)}</strong></article><article><span>عدد السجلات</span><strong>{transactions.length.toLocaleString('ar-EG')}</strong></article></section><section className="panel"><div className="panel-head"><div><h3>سجل التنبيهات</h3><p>إشعارات مستخرجة من الهاتف، وتظل غير مؤكدة ماليًا.</p></div><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل العمليات</option><option value="deposit">إيداع</option><option value="withdrawal">سحب</option></select></div><div className="table-wrap"><table><thead><tr><th>النوع</th><th>المبلغ</th><th>المصدر</th><th>الحالة</th><th>الوقت</th></tr></thead><tbody>{visible.map(x=><tr key={x.id}><td>{x.transaction_type==='deposit'?'إيداع':'سحب'}</td><td>{money(x.amount)}</td><td>{x.source||'—'}</td><td>{x.status||'مستلم'}</td><td>{date(x.created_at)}</td></tr>)}</tbody></table></div>{!visible.length&&<p className="empty">لا توجد تنبيهات واردة حتى الآن.</p>}</section><section className="panel"><h3>الأجهزة المتصلة</h3>{devices.length?devices.map(d=><p className="device" key={d.id}>{d.device_name||d.name||'جهاز متصل'} · {(d.is_active?'نشط':'غير نشط')}</p>):<p className="empty">لم يتم ربط هاتف بعد. نحتاج تطبيق Android لإتمام الربط.</p>}</section></>}
+      {active&&<><section className="stats"><article><span>إجمالي الإيداعات المسجلة</span><strong>{money(totalIn)}</strong></article><article><span>إجمالي السحوبات المسجلة</span><strong>{money(totalOut)}</strong></article><article><span>عدد السجلات</span><strong>{transactions.length.toLocaleString('ar-EG')}</strong></article></section><section className="panel"><div className="panel-head"><div><h3>سجل التنبيهات المباشر</h3><p>تتحدث القائمة تلقائيًا عند وصول سجل جديد من الهاتف المتصل.</p></div><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل العمليات</option><option value="deposit">إيداع</option><option value="withdrawal">سحب</option></select></div><div className="table-wrap"><table><thead><tr><th>النوع</th><th>المبلغ</th><th>المصدر</th><th>الحالة</th><th>الوقت</th></tr></thead><tbody>{visible.map(x=><tr key={x.id}><td>{x.transaction_type==='deposit'?'إيداع':'سحب'}</td><td>{money(x.amount)}</td><td>{x.source||'—'}</td><td>{x.status||'مستلم'}</td><td>{date(x.created_at)}</td></tr>)}</tbody></table></div>{!visible.length&&<p className="empty">لا توجد تنبيهات واردة حتى الآن.</p>}</section><section className="panel"><h3>الأجهزة المتصلة</h3>{devices.length?devices.map(d=><p className="device" key={d.id}>{d.device_name||d.name||'جهاز متصل'} · {(d.is_active?'نشط':'غير نشط')}</p>):<p className="empty">لا يوجد هاتف مربوط حتى الآن. يلزم تثبيت تطبيق Android وربطه بالحساب قبل ظهور المعاملات.</p>}</section></>}
       <div className="notice">تنبيه: الإشعارات المستخرجة من الهاتف غير مؤكدة ماليًا. راجعي سجل Vodafone Cash الرسمي قبل اعتماد أي عملية.</div>
     </>}
     <footer>PIXELORA · خصوصية العميل أولًا · لا تطلبي أو تشاركي PIN أو OTP.</footer>

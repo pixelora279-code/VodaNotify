@@ -1,0 +1,15 @@
+{
+  "name": "VodaNotify by PIXELORA",
+  "short_name": "VodaNotify",
+  "description": "لوحة متابعة معاملات المحفظة",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101827",
+  "theme_color": "#101827",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

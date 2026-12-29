@@ -121,7 +121,7 @@ export default function App() {
 
   if(loading) return <main className="center"><div className="loader"/>جارٍ تحميل VodaNotify…</main>;
   if(!session) return <main className="auth-shell"><section className="auth-card">
-    <div className="brand"><div className="logo">V</div><div><h1>VodaNotify</h1><p>by PIXELORA</p></div></div>
+    <div className="brand"><img className="logo-img" src="/file_00000000a7d892109d2798dde64018d5.png" alt="VodaNotify" /><div><h1>VodaNotify</h1><p>by PIXELORA</p></div></div>
     <p className="eyebrow">تنبيهات محفظتك على أجهزتك</p><h2>{mode==='login'?'تسجيل الدخول':'إنشاء حساب جديد'}</h2>
     <form onSubmit={authenticate}><label>البريد الإلكتروني</label><input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/><label>كلمة المرور</label><input type="password" minLength="8" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 أحرف على الأقل"/><button disabled={busy}>{busy?'جارٍ التنفيذ…':mode==='login'?'دخول':'إنشاء الحساب'}</button></form>
     <button className="link-btn" onClick={()=>{setMode(mode==='login'?'signup':'login');setMessage('');}}>{mode==='login'?'ليس لديك حساب؟ أنشئي حسابًا':'لديك حساب؟ سجّلي الدخول'}</button>
@@ -130,7 +130,7 @@ export default function App() {
   </section></main>;
 
   return <main className="shell">
-    <header><div className="brand"><div className="logo">V</div><div><h1>VodaNotify</h1><p>by PIXELORA</p></div></div><div className="header-actions"><span className="pill">{role==='super_admin'?'مدير النظام':'حساب عميل'}</span><button className="secondary" onClick={signOut}>خروج</button></div></header>
+    <header><div className="brand"><img className="logo-img" src="/file_00000000a7d892109d2798dde64018d5.png" alt="VodaNotify" /><div><h1>VodaNotify</h1><p>by PIXELORA</p></div></div><div className="header-actions"><span className="pill">{role==='super_admin'?'مدير النظام':'حساب عميل'}</span><button className="secondary" onClick={signOut}>خروج</button></div></header>
     {message&&<div className="notice">{message}</div>}
     {role==='super_admin' ? <><section className="welcome"><div><p className="eyebrow">PIXELORA CONTROL CENTER</p><h2>لوحة إدارة VodaNotify</h2><p>إدارة الاشتراكات وإصدار أكواد التفعيل.</p></div><span className="pill">مدير النظام</span></section>
       <nav className="tabs"><button className={adminTab==='overview'?'selected':''} onClick={()=>setAdminTab('overview')}>نظرة عامة</button><button className={adminTab==='codes'?'selected':''} onClick={()=>setAdminTab('codes')}>إصدار كود</button><button onClick={loadAdmin}>تحديث البيانات</button></nav>
